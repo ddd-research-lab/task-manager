@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>タスク管理 — DDD研究所</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #161920;
+    --surface2: #1e2230;
+    --border: #2a2f3d;
+    --accent: #7c6af7;
+    --accent2: #c084fc;
+    --gold: #f0c060;
+    --text: #e2e4ec;
+    --muted: #6b7280;
+    --danger: #f87171;
+    --success: #34d399;
+    --warn: #fbbf24;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 16px 80px;
+  }
+
+  /* ── grid noise bg ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 680px; margin: 0 auto; position: relative; z-index: 1; }
+
+  /* ── header ── */
+  header { margin-bottom: 40px; }
+  .logo {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .2em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 28px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--text) 0%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.2;
+  }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 6px; }
+
+  /* ── setup card ── */
+  .setup-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 28px;
+  }
+  .setup-card h2 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .field input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .field input::placeholder { color: var(--muted); }
+
+  .setup-status {
+    font-size: 12px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    margin-top: 10px;
+    display: none;
+  }
+  .setup-status.ok { background: rgba(52,211,153,.1); color: var(--success); display: block; }
+  .setup-status.err { background: rgba(248,113,113,.1); color: var(--danger); display: block; }
+
+  /* ── add task ── */
+  .add-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 28px;
+  }
+  .add-card h2 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .row .field { flex: 1; min-width: 180px; margin-bottom: 0; }
+
+  select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    transition: border-color .2s;
+  }
+  select:focus { border-color: var(--accent); }
+
+  textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    outline: none;
+    resize: vertical;
+    min-height: 70px;
+    transition: border-color .2s;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all .2s;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(124,106,247,.3);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(124,106,247,.45); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+  .btn-danger { background: rgba(248,113,113,.1); color: var(--danger); border: 1px solid rgba(248,113,113,.2); padding: 6px 10px; font-size: 12px; }
+  .btn-danger:hover { background: rgba(248,113,113,.2); }
+
+  /* ── task list ── */
+  .list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .list-header h2 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .save-btn-wrap { display: flex; gap: 8px; align-items: center; }
+
+  .task-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    transition: border-color .2s, background .2s;
+    animation: slideIn .2s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .task-item:hover { border-color: var(--accent); background: var(--surface2); }
+
+  .task-main { flex: 1; }
+  .task-name { font-size: 15px; font-weight: 500; margin-bottom: 4px; word-break: break-all; }
+  .task-memo { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .status-todo    { background: rgba(107,114,128,.15); color: var(--muted); }
+  .status-wip     { background: rgba(251,191,36,.12);  color: var(--warn); }
+  .status-done    { background: rgba(52,211,153,.1);   color: var(--success); }
+  .status-hold    { background: rgba(248,113,113,.1);  color: var(--danger); }
+
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  .task-actions { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; align-items: center; }
+
+  /* status select inline */
+  .inline-select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    color: var(--text);
+    font-size: 12px;
+    cursor: pointer;
+    outline: none;
+  }
+
+  /* ── save status ── */
+  #saveStatus {
+    font-size: 12px;
+    color: var(--muted);
+    transition: color .3s;
+  }
+  #saveStatus.saving { color: var(--warn); }
+  #saveStatus.saved  { color: var(--success); }
+  #saveStatus.error  { color: var(--danger); }
+
+  /* ── embed section ── */
+  .embed-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-top: 28px;
+  }
+  .embed-card h2 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .embed-card p { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  .code-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: #a5b4fc;
+    white-space: pre-wrap;
+    word-break: break-all;
+    line-height: 1.7;
+    position: relative;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--muted);
+    padding: 4px 10px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .copy-btn:hover { color: var(--text); border-color: var(--muted); }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+    padding: 36px 0;
+  }
+
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,.2);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo">DDD研究所 // Task Manager</div>
+    <h1>現在のタスク管理</h1>
+    <p class="subtitle">入力したタスクがはてなブログのサイドバーに自動反映されます</p>
+  </header>
+
+  <!-- Setup -->
+  <div class="setup-card">
+    <h2>⚙ GitHub 設定</h2>
+    <div class="row">
+      <div class="field">
+        <label>Personal Access Token（gist スコープ）</label>
+        <input type="password" id="ghToken" placeholder="ghp_xxxxxxxxxxxx" oninput="saveSettings()" />
+      </div>
+      <div class="field">
+        <label>Gist ID（初回保存後に自動入力）</label>
+        <input type="text" id="gistId" placeholder="f836080d98c6b0e353915da33cc627d8" oninput="saveSettings()" />
+      </div>
+    </div>
+    <div id="setupStatus" class="setup-status"></div>
+  </div>
+
+  <!-- Add task -->
+  <div class="add-card">
+    <h2>＋ タスクを追加</h2>
+    <div class="field" style="margin-bottom:12px">
+      <label>タスク名</label>
+      <input type="text" id="newName" placeholder="例：マスターデュエル用デッキ解説記事を書く" />
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <div class="field">
+        <label>ステータス</label>
+        <select id="newStatus">
+          <option value="todo">📋 未着手</option>
+          <option value="wip" selected>🔥 進行中</option>
+          <option value="hold">⏸ 保留</option>
+          <option value="done">✅ 完了</option>
+        </select>
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:16px">
+      <label>メモ（任意）</label>
+      <textarea id="newMemo" placeholder="補足や詳細など…"></textarea>
+    </div>
+    <button class="btn btn-primary" onclick="addTask()">
+      <span>タスクを追加</span>
+    </button>
+  </div>
+
+  <!-- Task list -->
+  <div class="list-header">
+    <h2>📋 タスク一覧</h2>
+    <div class="save-btn-wrap">
+      <span id="saveStatus"></span>
+      <button class="btn btn-primary" onclick="saveToGist()" id="saveBtn">
+        <span>Gistに保存</span>
+      </button>
+    </div>
+  </div>
+  <div id="taskList"></div>
+
+  <!-- Embed code -->
+  <div class="embed-card" id="embedSection" style="display:none">
+    <h2>🔗 はてなブログ サイドバー埋め込みコード</h2>
+    <p>はてなブログ管理画面 → デザイン → カスタマイズ → サイドバー → HTMLを貼り付けてください</p>
+    <div style="position:relative">
+      <div class="code-block" id="embedCode"></div>
+      <button class="copy-btn" onclick="copyEmbed()">コピー</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── state ───────────────────────────────────────────────
+let tasks = [];
+
+const STATUS_LABELS = {
+  todo: '未着手',
+  wip:  '進行中',
+  hold: '保留',
+  done: '完了',
+};
+const STATUS_CLASS = {
+  todo: 'status-todo',
+  wip:  'status-wip',
+  hold: 'status-hold',
+  done: 'status-done',
+};
+
+// ─── init ─────────────────────────────────────────────────
+window.onload = () => {
+  const token  = localStorage.getItem('gh_token')  || '';
+  const gistId = localStorage.getItem('gist_id')   || 'f836080d98c6b0e353915da33cc627d8';
+  document.getElementById('ghToken').value = token;
+  document.getElementById('gistId').value  = gistId;
+
+  const saved = localStorage.getItem('tasks_local');
+  if (saved) tasks = JSON.parse(saved);
+
+  if (token && gistId) {
+    loadFromGist();
+  } else {
+    render();
+  }
+};
+
+function saveSettings() {
+  localStorage.setItem('gh_token', document.getElementById('ghToken').value.trim());
+  localStorage.setItem('gist_id',  document.getElementById('gistId').value.trim());
+}
+
+// ─── add / remove ─────────────────────────────────────────
+function addTask() {
+  const name   = document.getElementById('newName').value.trim();
+  const status = document.getElementById('newStatus').value;
+  const memo   = document.getElementById('newMemo').value.trim();
+  if (!name) { alert('タスク名を入力してください'); return; }
+
+  tasks.push({ id: Date.now(), name, status, memo });
+  document.getElementById('newName').value = '';
+  document.getElementById('newMemo').value = '';
+  saveTasks();
+  render();
+}
+
+function removeTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  saveTasks();
+  render();
+}
+
+function changeStatus(id, val) {
+  const t = tasks.find(t => t.id === id);
+  if (t) { t.status = val; saveTasks(); render(); }
+}
+
+function saveTasks() {
+  localStorage.setItem('tasks_local', JSON.stringify(tasks));
+}
+
+// ─── render ───────────────────────────────────────────────
+function render() {
+  const el = document.getElementById('taskList');
+  if (tasks.length === 0) {
+    el.innerHTML = '<div class="empty">タスクがまだありません</div>';
+    document.getElementById('embedSection').style.display = 'none';
+    return;
+  }
+
+  el.innerHTML = tasks.map(t => `
+    <div class="task-item" id="ti-${t.id}">
+      <div class="task-main">
+        <div class="task-name">${esc(t.name)}</div>
+        <span class="status-badge ${STATUS_CLASS[t.status]}">
+          <span class="dot"></span>${STATUS_LABELS[t.status]}
+        </span>
+        ${t.memo ? `<div class="task-memo">${esc(t.memo)}</div>` : ''}
+      </div>
+      <div class="task-actions">
+        <select class="inline-select" onchange="changeStatus(${t.id}, this.value)">
+          <option value="todo" ${t.status==='todo'?'selected':''}>未着手</option>
+          <option value="wip"  ${t.status==='wip' ?'selected':''}>進行中</option>
+          <option value="hold" ${t.status==='hold'?'selected':''}>保留</option>
+          <option value="done" ${t.status==='done'?'selected':''}>完了</option>
+        </select>
+        <button class="btn btn-danger" onclick="removeTask(${t.id})">削除</button>
+      </div>
+    </div>
+  `).join('');
+
+  updateEmbedCode();
+  document.getElementById('embedSection').style.display = 'block';
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─── GitHub Gist ──────────────────────────────────────────
+async function saveToGist() {
+  const token  = document.getElementById('ghToken').value.trim();
+  const gistId = document.getElementById('gistId').value.trim();
+  if (!token) { showStatus('error','Personal Access Token を入力してください'); return; }
+
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span><span>保存中…</span>';
+  showSaveStatus('saving', '保存中…');
+
+  const content = JSON.stringify({ tasks, updated: new Date().toISOString() }, null, 2);
+  const body = {
+    description: 'DDD研究所 タスクリスト',
+    public: true,
+    files: { 'tasks.json': { content } }
+  };
+
+  try {
+    let res, data;
+    if (gistId) {
+      res  = await fetch(`https://api.github.com/gists/${gistId}`, {
+        method: 'PATCH',
+        headers: { Authorization: `token ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+    } else {
+      res  = await fetch('https://api.github.com/gists', {
+        method: 'POST',
+        headers: { Authorization: `token ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+    }
+    data = await res.json();
+    if (!res.ok) throw new Error(data.message || res.status);
+
+    if (!gistId) {
+      document.getElementById('gistId').value = data.id;
+      localStorage.setItem('gist_id', data.id);
+      showStatus('ok', `✅ Gist作成完了！ID: ${data.id}`);
+    }
+
+    showSaveStatus('saved', '✅ 保存完了');
+    updateEmbedCode();
+    setTimeout(() => showSaveStatus('', ''), 3000);
+  } catch(e) {
+    showSaveStatus('error', '❌ 保存失敗: ' + e.message);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<span>Gistに保存</span>';
+}
+
+async function loadFromGist() {
+  const token  = document.getElementById('ghToken').value.trim();
+  const gistId = document.getElementById('gistId').value.trim();
+  if (!token || !gistId) { render(); return; }
+
+  try {
+    const res  = await fetch(`https://api.github.com/gists/${gistId}`, {
+      headers: { Authorization: `token ${token}` }
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message);
+    const raw = JSON.parse(data.files['tasks.json'].content);
+    tasks = raw.tasks || [];
+    saveTasks();
+    showStatus('ok', `✅ Gistから読み込み完了（${tasks.length}件）`);
+  } catch(e) {
+    showStatus('err', '⚠ 読み込み失敗: ' + e.message);
+  }
+  render();
+}
+
+function showStatus(cls, msg) {
+  const el = document.getElementById('setupStatus');
+  el.className = 'setup-status ' + cls;
+  el.textContent = msg;
+}
+
+function showSaveStatus(cls, msg) {
+  const el = document.getElementById('saveStatus');
+  el.className = cls;
+  el.textContent = msg;
+}
+
+// ─── embed code generator ─────────────────────────────────
+function updateEmbedCode() {
+  const gistId = document.getElementById('gistId').value.trim() || 'YOUR_GIST_ID';
+
+  const code = `<!-- DDD研究所 現在のタスク -->
+<style>
+.ddd-tasks{font-family:sans-serif;font-size:13px;line-height:1.6}
+.ddd-tasks h3{font-size:13px;font-weight:bold;margin:0 0 8px;padding-bottom:6px;border-bottom:2px solid #7c6af7;color:#333}
+.ddd-task{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid #eee}
+.ddd-task:last-child{border-bottom:none}
+.ddd-badge{font-size:10px;font-weight:bold;padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0;margin-top:2px}
+.s-todo{background:#f3f4f6;color:#6b7280}
+.s-wip{background:#fef3c7;color:#d97706}
+.s-hold{background:#fee2e2;color:#dc2626}
+.s-done{background:#d1fae5;color:#059669}
+.ddd-task-name{color:#333}
+.ddd-updated{font-size:10px;color:#aaa;margin-top:8px;text-align:right}
+</style>
+<div class="ddd-tasks" id="dddTaskWidget">読み込み中…</div>
+<script>
+(function(){
+  var RAW='https://gist.githubusercontent.com/raw/${gistId}/tasks.json';
+  fetch(RAW+'?t='+Date.now())
+    .then(function(r){return r.json()})
+    .then(function(d){
+      var tl=d.tasks||[];
+      var sl={todo:'未着手',wip:'進行中',hold:'保留',done:'完了'};
+      var sc={todo:'s-todo',wip:'s-wip',hold:'s-hold',done:'s-done'};
+      var active=tl.filter(function(t){return t.status!=='done'});
+      if(!active.length){document.getElementById('dddTaskWidget').innerHTML='<p style="color:#aaa;font-size:12px">現在進行中のタスクはありません</p>';return;}
+      var h='<h3>🔥 現在のタスク</h3>';
+      active.forEach(function(t){
+        h+='<div class="ddd-task"><span class="ddd-badge '+sc[t.status]+'">'+sl[t.status]+'</span><span class="ddd-task-name">'+t.name+'</span></div>';
+      });
+      var upd=new Date(d.updated);
+      h+='<div class="ddd-updated">更新: '+upd.toLocaleDateString('ja-JP')+'</div>';
+      document.getElementById('dddTaskWidget').innerHTML=h;
+    })
+    .catch(function(){document.getElementById('dddTaskWidget').innerHTML='<p style="color:#aaa;font-size:12px">取得できませんでした</p>';});
+})();
+<\/script>`;
+
+  document.getElementById('embedCode').textContent = code;
+}
+
+function copyEmbed() {
+  const text = document.getElementById('embedCode').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = 'コピー完了！';
+    setTimeout(() => btn.textContent = 'コピー', 2000);
+  });
+}
+</script>
+</body>
+</html>
